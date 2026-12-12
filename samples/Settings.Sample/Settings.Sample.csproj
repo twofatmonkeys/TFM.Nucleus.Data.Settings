@@ -13,8 +13,8 @@
 
   <ItemGroup>
     <!-- The host brings the data layer and a provider; the settings packages reference neither. -->
-    <PackageReference Include="TFM.Nucleus.Data" Version="2.26.347-local.1" />
-    <PackageReference Include="TFM.Nucleus.Data.SQLite" Version="2.26.347-local.1" />
+    <PackageReference Include="TFM.Nucleus.Data" Version="2.26.347.1" />
+    <PackageReference Include="TFM.Nucleus.Data.SQLite" Version="2.26.347.1" />
   </ItemGroup>
 
   <ItemGroup>

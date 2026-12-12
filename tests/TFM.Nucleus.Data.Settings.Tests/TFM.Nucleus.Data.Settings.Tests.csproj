@@ -9,7 +9,7 @@
   <PropertyGroup>
     <!-- The Nucleus the tests run on. The default is the floor the package is built against, so a
          pull request build is repeatable; pass -p:NucleusTestVersion=2.* to run on the newest. -->
-    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347-local.1</NucleusTestVersion>
+    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347.1</NucleusTestVersion>
   </PropertyGroup>
 
   <ItemGroup>

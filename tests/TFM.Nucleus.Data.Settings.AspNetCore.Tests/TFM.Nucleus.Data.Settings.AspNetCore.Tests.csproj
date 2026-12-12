@@ -6,7 +6,7 @@
 
   <PropertyGroup>
     <!-- The Nucleus the tests run on: the floor the packages are built against unless a run overrides it. -->
-    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347-local.1</NucleusTestVersion>
+    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347.1</NucleusTestVersion>
   </PropertyGroup>
 
   <ItemGroup>
