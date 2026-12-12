@@ -181,6 +181,37 @@ public sealed class EditorApiTests
     }
 
     [Fact]
+    public async Task With_a_hosts_protector_a_secret_round_trips_and_the_editor_never_sees_it()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(protector: new ReversingProtector());
+        HttpClient client = host.Client();
+        string storedValue = ReversingProtector.Reverse("s3cret-value");
+
+        HttpResponseMessage saved = await client.SendAsync(Post($"{Api}/section?name=Mail", Change("Mail:ApiKey", "s3cret-value")));
+        string afterSave = await saved.Content.ReadAsStringAsync();
+        string afterRead = await client.GetStringAsync($"{Api}/section?name=Mail");
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        // Stored in the host's form, read back in the clear by the application.
+        Setting row = Assert.Single(await host.Services.GetRequiredService<IObjectDataManager>().LoadAsync<Setting>(setting => setting.IsSecret));
+        Assert.Equal($"{ReversingProtector.Prefix}{row.UniqueKey}:{storedValue}", row.Value);
+        Assert.Equal("s3cret-value", host.Mail.ApiKey);
+
+        // The editor is told that it is set, and gets neither the value nor its stored form.
+        foreach (string body in new[] { afterSave, afterRead })
+        {
+            Assert.DoesNotContain("s3cret-value", body);
+            Assert.DoesNotContain(storedValue, body);
+            Assert.DoesNotContain(ReversingProtector.Prefix, body);
+        }
+
+        JsonElement key = Field(JsonDocument.Parse(afterRead).RootElement, "ApiKey");
+        Assert.True(key.GetProperty("hasValue").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, key.GetProperty("value").ValueKind);
+    }
+
+    [Fact]
     public async Task The_editors_own_options_are_reserved_so_it_cannot_change_who_may_use_it()
     {
         await using EditorHost host = await EditorHost.StartAsync();

@@ -54,7 +54,9 @@ The stored settings arrive when `LoadNucleusSettingsAsync` runs (or when the hos
 not called), so anything read before that cannot come from the database:
 
 - the database connection Nucleus itself uses;
-- `TFM:Nucleus:Settings:EncryptionKey`, the one secret that replaces the others;
+- `TFM:Nucleus:Settings:EncryptionKey`, the one secret that replaces the others. A host that
+  registers its own `ISettingProtector` (see [Secrets](#secrets)) does not set it, and keeps here
+  whatever that protector needs to reach its key instead;
 - anything read while services are registered, or read straight from `Environment`. Move those
   reads to `IConfiguration` or an options class and they can be stored like the rest.
 
@@ -134,7 +136,7 @@ Bound from `TFM:Nucleus:Settings`, which is reserved and so always comes from th
 | `ApplicationName` | the Nucleus application name, else the entry assembly's | The name the Application scope's rows are stored under. Case is ignored. |
 | `NamedScopes` | none | The named scopes read into the configuration, in order. |
 | `ScopeCacheSize` | `1000` | How many scopes read on demand are kept in memory. |
-| `EncryptionKey` | none | 32 bytes, base64. Needed only once a secret is stored. |
+| `EncryptionKey` | none | 32 bytes, base64. Needed only once a secret is stored, and read only by the default protector. |
 | `RefreshInterval` | `00:05:00` | Also how long a scope read on demand is kept. Zero or less turns the refresh off, and keeps such a scope until this process saves to it. |
 | `ContinueWhenUnavailable` | `false` | See below. |
 | `ReservedSections` | none | Sections that are never stored or shown. |
@@ -148,10 +150,34 @@ stopping the load.
 ## Secrets
 
 A property marked `.Secret(o => o.ApiKey)`, or carrying `[DataType(DataType.Password)]`, is
-encrypted at rest with AES-256-GCM under `EncryptionKey` and bound to its row, so a ciphertext
-copied to another row does not decrypt. The application reads the value in the clear through its
-options as usual. No editor response ever carries it: a secret reports only whether it is set, and
+protected at rest. The application reads the value in the clear through its options as usual. No
+editor response ever carries it, or its stored form: a secret reports only whether it is set, and
 is replaced or cleared, never shown.
+
+By default a secret is encrypted with AES-256-GCM under `EncryptionKey` and bound to its row, so
+a ciphertext copied to another row does not decrypt.
+
+A host that keeps its keys elsewhere (a key vault, the platform's data protection) registers its
+own `ISettingProtector`, and needs no `EncryptionKey`. The default is added only when none is
+registered, so register yours **before** `AddNucleusSettings`:
+
+```csharp
+builder.Services.AddSingleton<ISettingProtector, VaultSettingProtector>();
+builder.AddNucleusSettings();
+```
+
+| Member | |
+| --- | --- |
+| `CanProtect` | Whether a secret can be protected now. When false, a save that holds a secret is refused before anything is written. |
+| `Protect(uniqueKey, value)` | The form to store. `uniqueKey` identifies the row: bind it into the stored form, so a value copied to another row does not unprotect. |
+| `Unprotect(uniqueKey, stored)` | The value in the clear. Throw a `SettingsException` of kind `DecryptFailed` when the stored form cannot be read; anything else it throws is reported as one. |
+
+The protector is a singleton, called from several threads, and both methods are synchronous and
+run while the settings load, so one whose key lives in a remote store fetches it once and keeps
+it. It is first asked for when the first secret is read or stored.
+
+Changing the protector does not rewrite the secrets already stored. Either the new one reads the
+old form as well, or each secret is saved again.
 
 ## The editor
 

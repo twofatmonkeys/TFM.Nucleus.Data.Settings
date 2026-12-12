@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -67,7 +68,7 @@ internal sealed class SettingsManager : ISettingsManager
     private readonly ScopeCache _onDemand;
     private readonly string _application;
     private readonly List<SettingScope> _scopes;
-    private SettingProtector? _protector;
+    private ISettingProtector? _protector;
 
     public SettingsManager(
         IObjectDataManager data,
@@ -105,7 +106,35 @@ internal sealed class SettingsManager : ISettingsManager
         }
     }
 
-    private SettingProtector Protector => _protector ??= new SettingProtector(_options.EncryptionKey);
+    // Resolved at the first secret and not in the constructor, so a host that stores no secret
+    // never builds its protector, and a malformed key is reported by the save that needs it.
+    private ISettingProtector Protector => _protector ??= _services.GetRequiredService<ISettingProtector>();
+
+    // A host's protector may throw anything. What it throws is reported as this package's failure,
+    // so the lenient load and the editor's status mapping treat it as they treat the default's.
+    private string Protect(string uniqueKey, string name, string value)
+    {
+        try
+        {
+            return Protector.Protect(uniqueKey, value);
+        }
+        catch (Exception ex) when (ex is not SettingsException)
+        {
+            throw new SettingsException(SettingsErrorKind.Unavailable, $"The secret '{name}' could not be protected.", ex);
+        }
+    }
+
+    private string Unprotect(string uniqueKey, string name, string stored)
+    {
+        try
+        {
+            return Protector.Unprotect(uniqueKey, stored);
+        }
+        catch (Exception ex) when (ex is not SettingsException)
+        {
+            throw new SettingsException(SettingsErrorKind.DecryptFailed, $"The secret '{name}' could not be read from its stored form.", ex);
+        }
+    }
 
     public bool IsLoaded => _provider.IsLoaded;
 
@@ -231,7 +260,7 @@ internal sealed class SettingsManager : ISettingsManager
 
         try
         {
-            return new SettingEntry(name, Protector.Unprotect(Setting.KeyFor(scope.Kind, StorageKey(scope), name), stored), true, scope);
+            return new SettingEntry(name, Unprotect(Setting.KeyFor(scope.Kind, StorageKey(scope), name), name, stored), true, scope);
         }
         catch (SettingsException ex) when (_options.ContinueWhenUnavailable)
         {
@@ -506,7 +535,7 @@ internal sealed class SettingsManager : ISettingsManager
 
                 kept.Add(name);
                 row.IsSecret = write.IsSecret;
-                row.Value = write.IsSecret ? Protector.Protect(Setting.KeyFor(kind, scopeKey, name), write.Value) : write.Value;
+                row.Value = write.IsSecret ? Protect(Setting.KeyFor(kind, scopeKey, name), name, write.Value) : write.Value;
                 if (write.IsSecret || row.HasChanges)
                     saves.Add(row);
             }
@@ -524,7 +553,7 @@ internal sealed class SettingsManager : ISettingsManager
                     Name = name,
                     UniqueKey = uniqueKey,
                     IsSecret = secret,
-                    Value = secret ? Protector.Protect(uniqueKey, value) : value,
+                    Value = secret ? Protect(uniqueKey, name, value) : value,
                 });
             }
 
@@ -549,9 +578,9 @@ internal sealed class SettingsManager : ISettingsManager
     private void Validate(SettingsSectionDescriptor descriptor, ScopedSettings view,
         Dictionary<string, (string Value, bool IsSecret)> writes, List<string> removedPrefixes)
     {
-        if (writes.Values.Any(write => write.IsSecret) && !Protector.HasKey)
+        if (writes.Values.Any(write => write.IsSecret) && !Protector.CanProtect)
             throw new SettingsException(SettingsErrorKind.MissingEncryptionKey,
-                $"A secret cannot be stored until {NucleusSettingsOptions.SectionName}:{nameof(NucleusSettingsOptions.EncryptionKey)} is set.");
+                $"A secret cannot be stored: the setting protector cannot protect one. The default needs {NucleusSettingsOptions.SectionName}:{nameof(NucleusSettingsOptions.EncryptionKey)}.");
 
         // The scope's rows as they would be, over the wider scopes and every other source as they are.
         Dictionary<string, string?> candidate = new(StringComparer.OrdinalIgnoreCase);

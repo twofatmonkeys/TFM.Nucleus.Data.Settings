@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TFM.Nucleus.Data.Settings.Tests.TestDoubles;
 
 namespace TFM.Nucleus.Data.Settings.Tests;
 
@@ -64,7 +65,7 @@ public sealed class SettingProtectorTests
     {
         SettingProtector keyless = new(null);
 
-        Assert.False(keyless.HasKey);
+        Assert.False(keyless.CanProtect);
         Assert.Equal(SettingsErrorKind.MissingEncryptionKey, Assert.Throws<SettingsException>(() => keyless.Protect("k", "v")).Kind);
     }
 }
@@ -83,6 +84,28 @@ public sealed class RegistrationTests
         Assert.Single(((IConfigurationBuilder)configuration).Sources.OfType<NucleusSettingsConfigurationSource>());
         Assert.Single(services, service => service.ImplementationType == typeof(SettingsRefreshService));
         Assert.Single(services, service => service.ImplementationInstance is SettingsSectionDescriptor);
+    }
+
+    [Fact]
+    public void The_default_protector_is_the_encrypting_one_and_a_hosts_own_is_kept()
+    {
+        // The options bind from the host's configuration, so the container holds one.
+        ConfigurationManager configuration = new();
+        ServiceCollection defaults = new();
+        defaults.AddSingleton<IConfiguration>(configuration);
+        defaults.AddNucleusSettings(configuration, options => options.EncryptionKey = SettingsHost.Key);
+        using ServiceProvider byDefault = defaults.BuildServiceProvider();
+
+        ReversingProtector own = new();
+        ServiceCollection hosts = new();
+        hosts.AddSingleton<ISettingProtector>(own);
+        hosts.AddNucleusSettings(new ConfigurationManager());
+        using ServiceProvider withOwn = hosts.BuildServiceProvider();
+
+        ISettingProtector encrypting = byDefault.GetRequiredService<ISettingProtector>();
+        Assert.IsType<SettingProtector>(encrypting);
+        Assert.True(encrypting.CanProtect);
+        Assert.Same(own, withOwn.GetRequiredService<ISettingProtector>());
     }
 
     [Fact]

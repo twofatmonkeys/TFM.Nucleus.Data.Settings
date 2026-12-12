@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
+using TFM.Nucleus.Data.Settings.Tests.TestDoubles;
 
 namespace TFM.Nucleus.Data.Settings.Tests;
 
@@ -7,11 +9,20 @@ namespace TFM.Nucleus.Data.Settings.Tests;
 public abstract partial class SettingsTests(DatabaseFixture fixture)
 {
     private SettingsHost Host(Action<NucleusSettingsOptions>? configure = null, string? section = null,
-        Func<string, Dictionary<string, string?>>? otherSource = null, string? application = null)
+        Func<string, Dictionary<string, string?>>? otherSource = null, string? application = null,
+        Action<IServiceCollection>? hostServices = null)
     {
         section ??= $"Shop{Guid.NewGuid():N}";
-        return new SettingsHost(fixture.RequireManager(), configure, section, otherSource?.Invoke(section), application);
+        return new SettingsHost(fixture.RequireManager(), configure, section, otherSource?.Invoke(section), application, hostServices);
     }
+
+    /// <summary>A host with no encryption key and a protector of its own.</summary>
+    private SettingsHost HostWith(ReversingProtector protector, string? section = null, bool lenient = false) =>
+        Host(options =>
+        {
+            options.EncryptionKey = null;
+            options.ContinueWhenUnavailable = lenient;
+        }, section, hostServices: services => services.AddSingleton<ISettingProtector>(protector));
 
     private static async Task EventuallyAsync(Func<bool> condition)
     {
@@ -270,6 +281,67 @@ public abstract partial class SettingsTests(DatabaseFixture fixture)
         SettingsException ex = await Assert.ThrowsAsync<SettingsException>(() => host.SaveAsync("ApiKey", "s3cret-value"));
 
         Assert.Equal(SettingsErrorKind.InvalidConfiguration, ex.Kind);
+    }
+
+    [SkippableFact]
+    public async Task A_hosts_protector_round_trips_a_secret_with_no_key_configured()
+    {
+        ReversingProtector protector = new();
+        string section = $"Shop{Guid.NewGuid():N}";
+        await using SettingsHost host = HostWith(protector, section);
+        await host.LoadAsync();
+
+        await host.SaveAsync("ApiKey", "s3cret-value");
+
+        Setting row = Assert.Single(await host.StoredAsync());
+        Assert.True(row.IsSecret);
+        Assert.Equal($"{ReversingProtector.Prefix}{row.UniqueKey}:{ReversingProtector.Reverse("s3cret-value")}", row.Value);
+        Assert.DoesNotContain("s3cret-value", row.Value);
+        Assert.Equal(row.UniqueKey, Assert.Single(protector.Protected));
+        Assert.Equal("s3cret-value", host.Current.ApiKey);
+
+        SettingField field = host.Field("ApiKey");
+        Assert.True(field.IsSecret);
+        Assert.True(field.HasValue);
+        Assert.Null(field.Value);
+
+        // Another instance with the same protector reads it from the database.
+        SettingsHost reader = HostWith(new ReversingProtector(), section);
+        await reader.LoadAsync();
+        Assert.Equal("s3cret-value", reader.Current.ApiKey);
+    }
+
+    [SkippableFact]
+    public async Task A_hosts_protector_that_cannot_protect_refuses_the_save_and_nothing_is_written()
+    {
+        await using SettingsHost host = HostWith(new ReversingProtector { CanProtect = false });
+        await host.LoadAsync();
+
+        SettingsException ex = await Assert.ThrowsAsync<SettingsException>(() => host.SaveAsync("ApiKey", "s3cret-value"));
+
+        Assert.Equal(SettingsErrorKind.MissingEncryptionKey, ex.Kind);
+        Assert.Empty(await host.StoredAsync());
+    }
+
+    [SkippableFact]
+    public async Task A_hosts_protector_that_throws_is_a_decrypt_failure_and_a_lenient_load_leaves_the_secret_out()
+    {
+        string section = $"Shop{Guid.NewGuid():N}";
+        await using SettingsHost writer = HostWith(new ReversingProtector(), section);
+        await writer.LoadAsync();
+        await writer.SaveAsync("ApiKey", "s3cret-value");
+
+        InvalidOperationException down = new("The key store is down.");
+        SettingsHost strict = HostWith(new ReversingProtector { Failure = down }, section);
+        SettingsException ex = await Assert.ThrowsAsync<SettingsException>(strict.LoadAsync);
+        Assert.Equal(SettingsErrorKind.DecryptFailed, ex.Kind);
+        Assert.Same(down, ex.InnerException);
+        Assert.DoesNotContain("s3cret-value", ex.Message);
+
+        SettingsHost lenient = HostWith(new ReversingProtector { Failure = down }, section, lenient: true);
+        await lenient.LoadAsync();
+        Assert.True(lenient.Manager.IsLoaded);
+        Assert.Null(lenient.Current.ApiKey);
     }
 
     // ---- Validation -------------------------------------------------------------------------

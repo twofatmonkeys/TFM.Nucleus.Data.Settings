@@ -9,10 +9,13 @@ public enum SettingsErrorKind
     /// <summary>The library's own options are wrong, for example an encryption key that is not 32 bytes.</summary>
     InvalidConfiguration,
 
-    /// <summary>A secret was read or written with no encryption key configured.</summary>
+    /// <summary>
+    /// A secret was read or written while the protector cannot protect: with the default, no
+    /// encryption key is configured.
+    /// </summary>
     MissingEncryptionKey,
 
-    /// <summary>A stored secret could not be decrypted with the configured key.</summary>
+    /// <summary>A stored secret could not be turned back into its value: with the default, not decrypted with the configured key.</summary>
     DecryptFailed,
 
     /// <summary>A value was refused: it does not bind to its options class or fails its rules.</summary>

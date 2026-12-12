@@ -34,6 +34,34 @@ public sealed class MailOptions
 }
 
 /// <summary>
+/// A host's own protector, written by hand: it needs no key and stores the value reversed, after a
+/// prefix and the row's unique key.
+/// </summary>
+internal sealed class ReversingProtector : ISettingProtector
+{
+    public const string Prefix = "fake:";
+
+    public bool CanProtect => true;
+
+    public static string Reverse(string value)
+    {
+        char[] characters = value.ToCharArray();
+        Array.Reverse(characters);
+        return new string(characters);
+    }
+
+    public string Protect(string uniqueKey, string value) => $"{Prefix}{uniqueKey}:{Reverse(value)}";
+
+    public string Unprotect(string uniqueKey, string stored)
+    {
+        string expected = $"{Prefix}{uniqueKey}:";
+        if (!stored.StartsWith(expected, StringComparison.Ordinal))
+            throw new SettingsException(SettingsErrorKind.DecryptFailed, $"The secret '{uniqueKey}' was stored for another row.");
+        return Reverse(stored[expected.Length..]);
+    }
+}
+
+/// <summary>
 /// A real site with the editor in it: the test server, the real SQLite provider on a file of its
 /// own in the temp folder, and a sign-in that reads who the caller is from a request header.
 /// </summary>
@@ -61,7 +89,7 @@ internal sealed class EditorHost : IAsyncDisposable
     public MailOptions Mail => _app.Services.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue;
 
     public static async Task<EditorHost> StartAsync(Action<NucleusSettingsEditorOptions>? configure = null, bool withPolicy = true,
-        bool userSettings = true)
+        bool userSettings = true, ISettingProtector? protector = null)
     {
         string database = Path.Combine(Path.GetTempPath(), $"nucleus-settings-editor-tests-{Guid.NewGuid():N}.db");
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -70,9 +98,12 @@ internal sealed class EditorHost : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Shop:Greeting"] = "from the environment",
+            // A host with a protector of its own configures no key.
             [$"{NucleusSettingsOptions.SectionName}:{nameof(NucleusSettingsOptions.EncryptionKey)}"] =
-                Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()),
+                protector is null ? Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()) : null,
         });
+        if (protector is not null)
+            builder.Services.AddSingleton(protector);
 
         builder.Services.AddRouting();
         builder.Services.AddNucleus();

@@ -78,7 +78,8 @@ internal sealed class SettingsHost : IAsyncDisposable
     private readonly ServiceProvider _services;
 
     public SettingsHost(IObjectDataManager database, Action<NucleusSettingsOptions>? configure = null, string? section = null,
-        IDictionary<string, string?>? otherSource = null, string? application = null)
+        IDictionary<string, string?>? otherSource = null, string? application = null,
+        Action<IServiceCollection>? hostServices = null)
     {
         _database = database;
         Application = application ?? $"test-{Guid.NewGuid():N}";
@@ -95,6 +96,7 @@ internal sealed class SettingsHost : IAsyncDisposable
         services.AddSingleton<TimeProvider>(Time);
         services.AddOptions<ShopOptions>().BindConfiguration(Section);
         services.AddSingleton<IValidateOptions<ShopOptions>, NoForbiddenGreeting>();
+        hostServices?.Invoke(services);   // what the host registers of its own, ahead of the settings
         services.AddNucleusSettings(Configuration, options =>
             {
                 options.ApplicationName = Application;

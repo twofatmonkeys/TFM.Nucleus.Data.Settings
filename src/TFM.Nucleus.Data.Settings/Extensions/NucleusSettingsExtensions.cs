@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using TFM.Nucleus.Data.Settings;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,9 @@ public static class NucleusSettingsExtensions
 
         services.TryAddSingleton(source.Provider);
         services.TryAddSingleton(TimeProvider.System);
+        // The default protector. A host's own, registered before this call, is kept.
+        services.TryAddSingleton<ISettingProtector>(provider =>
+            new SettingProtector(provider.GetRequiredService<IOptions<NucleusSettingsOptions>>().Value.EncryptionKey));
         services.TryAddSingleton<SettingsManager>();
         services.TryAddSingleton<ISettingsManager>(provider => provider.GetRequiredService<SettingsManager>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SettingsRefreshService>());

@@ -54,8 +54,16 @@ data annotations and the registered `IValidateOptions<T>`. A save to a User scop
 (`NotUserEditable`) unless the path was opened with `UserEditable`, and always for a secret; the
 entity's own `Validate` refuses a secret in a User scope too.
 
-`SettingProtector` encrypts a secret with AES-256-GCM and authenticates the row's unique key with
-it. `SettingsReflection` describes an options class once per section (`FieldTemplate`); the field
+A secret's stored form comes from `ISettingProtector` (public: `CanProtect`, `Protect`,
+`Unprotect`, each given the row's unique key). `SettingProtector`, internal, is the default: it
+encrypts with AES-256-GCM under `EncryptionKey` and authenticates the unique key with it.
+`AddNucleusSettings` registers it with `TryAdd`, so a protector the host registered first is the
+one used and a host that registers none is unchanged. The manager resolves the protector at the
+first secret, not in its constructor, so a host with no secret never builds one and a malformed
+key is reported by the save that needs it. It calls the protector only through its own `Protect`
+and `Unprotect`, which turn anything a host's protector throws that is not a `SettingsException`
+into one (`Unavailable`, `DecryptFailed`), so `ContinueWhenUnavailable` and the editor's status
+mapping need not know whose protector it is. `SettingsReflection` describes an options class once per section (`FieldTemplate`); the field
 an editor sees (`SettingField`) adds the effective value and the source, found by asking the
 configuration root's providers in reverse.
 
