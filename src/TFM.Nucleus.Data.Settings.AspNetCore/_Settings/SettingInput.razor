@@ -1,0 +1,66 @@
+@* One setting, as the editor renders it unless the host supplies a FieldTemplate. *@
+<div class="@Context.Css.Field">
+    <label class="@Context.Css.Label" for="@Context.InputId">
+        @Field.Label
+        <span class="@(Field.Source == SettingSource.Database ? Context.Css.BadgeStored : Context.Css.Badge)">@Field.SourceName</span>
+        @if (Field.IsSecret)
+        {
+            <span class="@Context.Css.Badge">Secret</span>
+        }
+    </label>
+    @if (Field.IsSecret)
+    {
+        <input type="password" id="@Context.InputId" class="@Context.Css.Input" autocomplete="new-password"
+               placeholder="@(Field.HasValue ? "Set. Type to replace it." : "Not set")" @bind="Context.Value" />
+    }
+    else if (Field.Kind is SettingFieldKind.Boolean or SettingFieldKind.Choice)
+    {
+        <select id="@Context.InputId" class="@Context.Css.Select" @bind="Context.Value">
+            <option value="">@(string.IsNullOrEmpty(Field.DefaultValue) ? "Not set" : $"Default ({Field.DefaultValue})")</option>
+            @foreach (string choice in SettingsSection.ChoicesOf(Field))
+            {
+                <option value="@choice">@choice</option>
+            }
+        </select>
+    }
+    else if (Field.Kind == SettingFieldKind.List)
+    {
+        <textarea id="@Context.InputId" class="@Context.Css.Input" rows="4" placeholder="@Field.DefaultValue" @bind="Context.Value"></textarea>
+    }
+    else
+    {
+        <input type="@(Field.Kind is SettingFieldKind.Integer or SettingFieldKind.Decimal ? "number" : "text")"
+               step="@(Field.Kind == SettingFieldKind.Decimal ? "any" : null)"
+               id="@Context.InputId" class="@Context.Css.Input" placeholder="@Field.DefaultValue" @bind="Context.Value" />
+    }
+    <div class="@Context.Css.Help">@Help</div>
+    @if (Field.OverriddenBy is { } winner)
+    {
+        <div class="@Context.Css.Help">The @winner.DisplayName scope stores this setting too, and its value is the one the application reads.</div>
+    }
+    @if (Field.IsStored)
+    {
+        <button type="button" class="@Context.Css.Button" @onclick="Context.ClearAsync">Clear stored value</button>
+    }
+</div>
+
+@code {
+    /// <summary>The setting to render.</summary>
+    [Parameter, EditorRequired]
+    public SettingFieldContext Context { get; set; } = null!;
+
+    private SettingField Field => Context.Field;
+
+    private string Help
+    {
+        get
+        {
+            List<string> parts = [Field.Key];
+            if (!string.IsNullOrEmpty(Field.Description))
+                parts.Insert(0, Field.Description);
+            if (!string.IsNullOrEmpty(Field.DefaultValue) && Field.Kind != SettingFieldKind.List)
+                parts.Add($"Default: {Field.DefaultValue}");
+            return string.Join(" - ", parts);
+        }
+    }
+}

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Everything shared lives in ..\Directory.Build.props and ..\..\Directory.Build.props. This
+       file carries only what is specific to this package. -->
+
+  <PropertyGroup>
+    <PackageId>TFM.Nucleus.Data.Settings.AspNetCore</PackageId>
+    <Title>TFM.Nucleus.Data.Settings.AspNetCore</Title>
+    <RootNamespace>TFM.Nucleus.Data.Settings.AspNetCore</RootNamespace>
+    <Description>The settings editor for TFM.Nucleus.Data.Settings in two shapes: tag helpers over a small JSON API for a Razor page, and Blazor components for an interactive server page. Either shows every registered section or only the ones a page names, behind an authorisation policy the host chooses.</Description>
+    <PackageTags>tfm;nucleus;settings;configuration;aspnetcore;blazor;razor;taghelpers</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Both shapes run on the server, so the shared framework is the whole dependency: MVC for the
+         controller and the tag helpers, and the components for the Blazor editor. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\TFM.Nucleus.Data.Settings\TFM.Nucleus.Data.Settings.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tag helpers' script. Embedded and served by the controller, so it sits behind the same
+         policy as the API and the host needs no static files middleware. -->
+    <EmbeddedResource Include="Editor\settings-editor.js" LogicalName="settings-editor.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TFM.Nucleus.Data.Settings.AspNetCore.Tests" />
+  </ItemGroup>
+
+</Project>

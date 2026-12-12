@@ -1,0 +1,28 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path=".github/workflows/build.yml" />
+    <File Path=".github/workflows/tag-and-release.yml" />
+    <File Path="AGENTS.md" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="global.json" />
+    <File Path="LICENSE.txt" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+    <File Path="src/Directory.Build.props" />
+    <File Path="tests/Directory.Build.props" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/conventions.md" />
+    <File Path="docs/publishing.md" />
+    <File Path="docs/versioning.md" />
+  </Folder>
+  <Project Path="src/TFM.Nucleus.Data.Settings/TFM.Nucleus.Data.Settings.csproj" />
+  <Project Path="src/TFM.Nucleus.Data.Settings.AspNetCore/TFM.Nucleus.Data.Settings.AspNetCore.csproj" />
+  <Project Path="tests/TFM.Nucleus.Data.Settings.Tests/TFM.Nucleus.Data.Settings.Tests.csproj" />
+  <Project Path="tests/TFM.Nucleus.Data.Settings.AspNetCore.Tests/TFM.Nucleus.Data.Settings.AspNetCore.Tests.csproj" />
+  <Project Path="samples/Settings.Sample/Settings.Sample.csproj" />
+</Solution>

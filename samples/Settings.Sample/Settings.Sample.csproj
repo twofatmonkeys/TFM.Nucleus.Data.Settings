@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- The release workflow packs the whole solution; not being packable is deliberate here,
+         so the "packaging has been disabled" warning is opted out of. -->
+    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+    <RootNamespace>Settings.Sample</RootNamespace>
+    <!-- A runnable site targets one framework; the packages are what multi-target. -->
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The host brings the data layer and a provider; the settings packages reference neither. -->
+    <PackageReference Include="TFM.Nucleus.Data" Version="2.26.347-local.1" />
+    <PackageReference Include="TFM.Nucleus.Data.SQLite" Version="2.26.347-local.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Nucleus.Data.Settings\TFM.Nucleus.Data.Settings.csproj" />
+    <ProjectReference Include="..\..\src\TFM.Nucleus.Data.Settings.AspNetCore\TFM.Nucleus.Data.Settings.AspNetCore.csproj" />
+  </ItemGroup>
+
+</Project>

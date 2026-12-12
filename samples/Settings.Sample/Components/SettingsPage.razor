@@ -1,0 +1,27 @@
+@page "/blazor"
+
+<PageTitle>Settings - Blazor</PageTitle>
+<h1 class="h3">Settings with the Blazor components</h1>
+<p><a href="/">Back</a></p>
+
+<h2 class="h5 mt-4">The whole editor</h2>
+<SettingsEditor />
+
+<h2 class="h5 mt-5">One section, with the host's own field</h2>
+<SettingsSection Name="Mail" AllowNewPaths="false">
+    <FieldTemplate Context="setting">
+        <div class="row mb-2 align-items-center">
+            <label class="col-sm-3 col-form-label" for="@setting.InputId">@setting.Field.Label</label>
+            <div class="col-sm-6">
+                <input id="@setting.InputId" class="form-control form-control-sm"
+                       type="@(setting.Field.IsSecret ? "password" : "text")"
+                       placeholder="@(setting.Field.IsSecret ? (setting.Field.HasValue ? "Set" : "Not set") : setting.Field.DefaultValue)"
+                       @bind="setting.Value" />
+            </div>
+            <div class="col-sm-3 small text-muted">@setting.Field.SourceName</div>
+        </div>
+    </FieldTemplate>
+</SettingsSection>
+
+<h2 class="h5 mt-5">The signed-in user's own settings</h2>
+<UserSettings />

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test harness packages and the IsPackable/IsTestProject settings come from
+       ..\Directory.Build.props. The store suites run once per provider through TFM.Nucleus.Testing:
+       SQL Server and PostgreSQL when their test database is configured (user secrets id
+       tfm-nucleus-integrationtests, or NUCLEUS_TEST_* and NUCLEUS_PG_TEST_*), and SQLite always,
+       on a file in the temp folder when none is configured. -->
+
+  <PropertyGroup>
+    <!-- The Nucleus the tests run on. The default is the floor the package is built against, so a
+         pull request build is repeatable; pass -p:NucleusTestVersion=2.* to run on the newest. -->
+    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347-local.1</NucleusTestVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Nucleus.Data.Settings\TFM.Nucleus.Data.Settings.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- xunit 2 has no dynamic skip; the live-database suites use [SkippableFact] and Skip.IfNot. -->
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
+
+    <PackageReference Include="TFM.Nucleus.Testing" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="8.10.0" Condition="'$(TargetFramework)' == 'net8.0'" />
+
+    <PackageReference Include="TFM.Nucleus.Testing" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
+  </ItemGroup>
+
+</Project>

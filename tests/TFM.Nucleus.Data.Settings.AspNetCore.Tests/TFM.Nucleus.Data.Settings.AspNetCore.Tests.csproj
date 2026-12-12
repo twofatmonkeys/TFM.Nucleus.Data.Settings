@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test harness packages and the IsPackable/IsTestProject settings come from
+       ..\Directory.Build.props. Every test here runs the editor in a real host over the real
+       SQLite provider, on a database file in the temp folder, so it needs no configuration. -->
+
+  <PropertyGroup>
+    <!-- The Nucleus the tests run on: the floor the packages are built against unless a run overrides it. -->
+    <NucleusTestVersion Condition="'$(NucleusTestVersion)' == ''">2.26.347-local.1</NucleusTestVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\TFM.Nucleus.Data.Settings.AspNetCore\TFM.Nucleus.Data.Settings.AspNetCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- bunit drives the Blazor components the way a browser would: it is a renderer, not a mocking framework. -->
+    <PackageReference Include="bunit" Version="2.15.2" />
+
+    <PackageReference Include="TFM.Nucleus.Data" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="TFM.Nucleus.Data.SQLite" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="8.0.20" Condition="'$(TargetFramework)' == 'net8.0'" />
+
+    <PackageReference Include="TFM.Nucleus.Data" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="TFM.Nucleus.Data.SQLite" Version="$(NucleusTestVersion)" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.11" Condition="'$(TargetFramework)' == 'net10.0'" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,50 @@
+@* One section's form. Place it in a page of the host's own, or let SettingsEditor show it. *@
+@if (_allowed && _view is not null)
+{
+    <div class="@Css.Container">
+        @if (_errors.Count > 0)
+        {
+            <div class="@Css.AlertError" role="alert">
+                @foreach (string error in _errors)
+                {
+                    <div>@error</div>
+                }
+            </div>
+        }
+        else if (_message is not null)
+        {
+            <div class="@Css.AlertSuccess" role="alert">@_message</div>
+        }
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+            <div class="@Css.Heading">@_view.Title</div>
+            @foreach (SettingFieldContext context in _fields)
+            {
+                @if (FieldTemplate is not null)
+                {
+                    @FieldTemplate(context)
+                }
+                else
+                {
+                    <SettingInput @key="context.Field.Key" Context="context" />
+                }
+            }
+            @if (CanAddPaths)
+            {
+                <div class="@Css.Field">
+                    <label class="@Css.Label" for="@_newPathId">Add a setting by path</label>
+                    <input id="@_newPathId" class="@Css.Input" placeholder="@($"{_view.Name}:")" @bind="_newPath" />
+                    <input class="@Css.Input" placeholder="Value" aria-label="Value" @bind="_newValue" />
+                    <div class="@Css.Check">
+                        <input type="checkbox" id="@($"{_newPathId}-secret")" class="@Css.CheckInput" @bind="_newSecret" />
+                        <label class="@Css.CheckLabel" for="@($"{_newPathId}-secret")">Secret</label>
+                    </div>
+                </div>
+            }
+            <button type="submit" class="@Css.ButtonPrimary" disabled="@_busy">Save</button>
+        </form>
+    </div>
+}
+else if (_allowed && _errors.Count > 0)
+{
+    <div class="@Css.AlertError" role="alert">@_errors[0]</div>
+}

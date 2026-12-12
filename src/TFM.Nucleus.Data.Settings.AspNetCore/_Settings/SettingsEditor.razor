@@ -1,0 +1,36 @@
+@* The administrators' editor: every registered section, or the ones Sections names, in the scope picked or pinned. *@
+@if (_allowed)
+{
+    <div class="@Css.Container">
+        @if (_sections.Count == 0)
+        {
+            <div class="@Css.AlertInfo" role="alert">No settings sections are registered.</div>
+        }
+        else
+        {
+            @if (Scope is null && Manager.Scopes.Count > 1)
+            {
+                <div class="@Css.Field">
+                    <label class="@Css.Label" for="@_scopeId">Scope</label>
+                    <select id="@_scopeId" class="@Css.Select" @bind="PickedScope">
+                        @foreach (SettingScope scope in Manager.Scopes)
+                        {
+                            <option value="@scope.ToString()">@scope.DisplayName</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (_sections.Count > 1)
+            {
+                <div class="@Css.Nav">
+                    @foreach (SettingsSectionInfo section in _sections)
+                    {
+                        <button type="button" class="@(section.Name == _current ? $"{Css.NavLink} {Css.NavLinkActive}" : Css.NavLink)"
+                                @onclick="() => _current = section.Name">@section.Title</button>
+                    }
+                </div>
+            }
+            <SettingsSection @key="(_current, EditedScope)" Name="@_current" Scope="EditedScope" FieldTemplate="FieldTemplate" AllowNewPaths="AllowNewPaths" OnSaved="OnSaved" />
+        }
+    </div>
+}

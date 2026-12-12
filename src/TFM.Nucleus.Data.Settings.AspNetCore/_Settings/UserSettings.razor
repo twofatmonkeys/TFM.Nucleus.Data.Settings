@@ -1,0 +1,26 @@
+@* The signed-in user's own values for the settings the host opened to users. *@
+@if (_scope is not null)
+{
+    <CascadingValue Value="_scope" IsFixed="true">
+        <div class="@Css.Container">
+            @if (_sections.Count == 0)
+            {
+                <div class="@Css.AlertInfo" role="alert">There are no settings of your own to change.</div>
+            }
+            else
+            {
+                @if (_sections.Count > 1)
+                {
+                    <div class="@Css.Nav">
+                        @foreach (SettingsSectionInfo section in _sections)
+                        {
+                            <button type="button" class="@(section.Name == _current ? $"{Css.NavLink} {Css.NavLinkActive}" : Css.NavLink)"
+                                    @onclick="() => _current = section.Name">@section.Title</button>
+                        }
+                    </div>
+                }
+                <SettingsSection @key="_current" Name="@_current" FieldTemplate="FieldTemplate" OnSaved="OnSaved" />
+            }
+        </div>
+    </CascadingValue>
+}
