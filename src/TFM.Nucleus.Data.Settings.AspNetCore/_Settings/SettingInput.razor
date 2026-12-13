@@ -42,6 +42,11 @@
     {
         <button type="button" class="@Context.Css.Button" @onclick="Context.ClearAsync">Clear stored value</button>
     }
+    else if (Field.CanCopy)
+    {
+        <button type="button" class="@Context.Css.Button" @onclick="Context.CopyAsync"
+                title="Stores the value @Field.SourceName supplies in this scope, so it can be removed from there.">Copy to @Context.ScopeName</button>
+    }
 </div>
 
 @code {

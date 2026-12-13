@@ -18,6 +18,15 @@ schema and the workflows are the shared TFM standard and are documented in `docs
 
 ## Architecture
 
+**Copying a value in** (`SettingChange.FromConfiguration`, `SettingField.CanCopy`; 2026-12-14): a
+change may ask for the value the setting has in the other configuration sources instead of
+carrying one. `SettingsManager.FromOtherSources` reads it from every provider but this package's
+own, the last one that has it winning and each list index resolved on its own, as the configuration
+reads them. It exists so a secret in an environment variable can be stored without the editor ever
+holding it; both editors (the script and the Blazor component) offer it as "Copy to {scope}" where
+`CanCopy` is set, which is only when the value comes from another source and the scope being
+edited does not store the setting. Never implement it by sending the value to the client and back.
+
 A configuration source normally loads while the host builder runs, before a container exists, so
 it cannot use the host's `IObjectDataManager`. `NucleusSettingsConfigurationSource` is therefore
 deferred: added last (so it wins), empty until `SettingsManager.LoadAtStartupAsync` fills it, which

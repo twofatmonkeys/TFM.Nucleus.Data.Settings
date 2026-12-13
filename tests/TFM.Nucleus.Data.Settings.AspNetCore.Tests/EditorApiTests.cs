@@ -161,6 +161,112 @@ public sealed class EditorApiTests
         Assert.Equal(expected, (await host.Client().SendAsync(request)).StatusCode);
     }
 
+    // ---- Copying a value in from another source ------------------------------------------------
+
+    private static object Copy(string key) => new { changes = new[] { new { key, fromConfiguration = true } } };
+
+    private static readonly Dictionary<string, string?> Environment = new()
+    {
+        ["Mail:Host"] = "mail.from.the.environment",
+        ["Mail:ApiKey"] = "key-from-the-environment",
+        ["Shop:Origins:0"] = "https://one.example",
+        ["Shop:Origins:1"] = "https://two.example",
+    };
+
+    [Fact]
+    public async Task A_value_from_another_source_can_be_copied_and_one_that_is_stored_or_unset_cannot()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(environment: Environment);
+        HttpClient client = host.Client();
+
+        JsonElement before = JsonDocument.Parse(await client.GetStringAsync($"{Api}/section?name=Shop")).RootElement;
+
+        // Supplied by the configuration and not stored: offered. No source at all: nothing to copy.
+        Assert.True(Field(before, "Greeting").GetProperty("canCopy").GetBoolean());
+        Assert.True(Field(before, "Origins").GetProperty("canCopy").GetBoolean());
+        Assert.False(Field(before, "MaxLines").GetProperty("canCopy").GetBoolean());
+        // The button names the scope being edited.
+        Assert.False(string.IsNullOrEmpty(before.GetProperty("scope").GetProperty("displayName").GetString()));
+    }
+
+    [Fact]
+    public async Task Copying_stores_the_value_the_other_source_has_so_it_can_be_removed_from_there()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(environment: Environment);
+        HttpClient client = host.Client();
+
+        HttpResponseMessage copied = await client.SendAsync(Post($"{Api}/section?name=Shop", Copy("Shop:Greeting")));
+
+        Assert.Equal(HttpStatusCode.OK, copied.StatusCode);
+        JsonElement greeting = Field(JsonDocument.Parse(await copied.Content.ReadAsStringAsync()).RootElement, "Greeting");
+        Assert.Equal("from the environment", greeting.GetProperty("value").GetString());
+        Assert.Equal("Database", greeting.GetProperty("source").GetString());
+        Assert.True(greeting.GetProperty("isStored").GetBoolean());
+        Assert.False(greeting.GetProperty("canCopy").GetBoolean());
+        Assert.Equal("from the environment", host.Shop.Greeting);
+    }
+
+    [Fact]
+    public async Task A_list_is_copied_whole()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(environment: Environment);
+        HttpClient client = host.Client();
+
+        HttpResponseMessage copied = await client.SendAsync(Post($"{Api}/section?name=Shop", Copy("Shop:Origins")));
+
+        JsonElement origins = Field(JsonDocument.Parse(await copied.Content.ReadAsStringAsync()).RootElement, "Origins");
+        Assert.Equal("https://one.example\nhttps://two.example", origins.GetProperty("value").GetString());
+        Assert.True(origins.GetProperty("isStored").GetBoolean());
+        Assert.Equal(["https://one.example", "https://two.example"], host.Shop.Origins);
+    }
+
+    [Fact]
+    public async Task A_secret_is_copied_on_the_server_and_no_response_ever_carries_it()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(environment: Environment);
+        HttpClient client = host.Client();
+
+        string before = await client.GetStringAsync($"{Api}/section?name=Mail");
+        HttpResponseMessage copied = await client.SendAsync(Post($"{Api}/section?name=Mail", Copy("Mail:ApiKey")));
+        string afterCopy = await copied.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, copied.StatusCode);
+        Assert.DoesNotContain("key-from-the-environment", before);
+        Assert.DoesNotContain("key-from-the-environment", afterCopy);
+        Assert.True(Field(JsonDocument.Parse(before).RootElement, "ApiKey").GetProperty("canCopy").GetBoolean());
+        JsonElement key = Field(JsonDocument.Parse(afterCopy).RootElement, "ApiKey");
+        Assert.True(key.GetProperty("isStored").GetBoolean());
+        Assert.True(key.GetProperty("hasValue").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, key.GetProperty("value").ValueKind);
+        Assert.Equal("key-from-the-environment", host.Mail.ApiKey);
+    }
+
+    [Fact]
+    public async Task A_setting_no_other_source_has_cannot_be_copied()
+    {
+        await using EditorHost host = await EditorHost.StartAsync();
+        HttpClient client = host.Client();
+
+        HttpResponseMessage refused = await client.SendAsync(Post($"{Api}/section?name=Mail", Copy("Mail:Host")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("has no value outside the stored settings to copy", await refused.Content.ReadAsStringAsync());
+        Assert.Null(host.Mail.Host);
+    }
+
+    [Fact]
+    public async Task A_copy_takes_the_other_sources_value_not_one_already_stored_in_a_wider_scope()
+    {
+        await using EditorHost host = await EditorHost.StartAsync(environment: Environment);
+        await host.Manager.SaveAsync("Mail", [new SettingChange("Mail:Host", "stored.for.everyone")], SettingScope.Database);
+
+        await host.Manager.SaveAsync("Mail", [SettingChange.Copy("Mail:Host")], SettingScope.Application);
+
+        SettingsSectionView view = await host.Manager.GetSectionAsync("Mail", SettingScope.Application);
+        Assert.Equal("mail.from.the.environment", view.Fields.Single(field => field.Name == "Host").Value);
+        Assert.Equal("mail.from.the.environment", host.Mail.Host);
+    }
+
     [Fact]
     public async Task A_secret_reaches_the_application_and_no_response_ever_carries_it()
     {

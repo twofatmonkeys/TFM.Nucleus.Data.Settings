@@ -110,8 +110,10 @@ public partial class SettingsSection : ComponentBase
 
             string key = field.Key;
             _values[key] = _initial[key] = value;
-            _fields.Add(new SettingFieldContext(field, Css, $"tfm-setting-{Guid.NewGuid():N}",
-                () => _values[key], edited => _values[key] = edited, () => StoreAsync([new SettingChange(key, null)], $"Cleared {field.Label}.")));
+            _fields.Add(new SettingFieldContext(field, Css, $"tfm-setting-{Guid.NewGuid():N}", view.Scope.DisplayName,
+                () => _values[key], edited => _values[key] = edited,
+                () => StoreAsync([new SettingChange(key, null)], $"Cleared {field.Label}."),
+                () => StoreAsync([SettingChange.Copy(key)], $"Copied {field.Label} from {field.SourceName} to the {view.Scope.DisplayName} scope. It can now be removed from {field.SourceName}.")));
         }
     }
 

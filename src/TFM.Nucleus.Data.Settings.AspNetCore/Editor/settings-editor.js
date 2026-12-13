@@ -165,6 +165,18 @@
             save([{ key: field.key, value: null }], 'Cleared ' + field.label + '.');
           });
           row.appendChild(reset);
+        } else if (field.canCopy) {
+          // The value another source supplies (an environment variable, say) is stored in this scope
+          // by the server, which reads it there: a secret is copied without ever being shown.
+          var scopeName = (view.scope && view.scope.displayName) || 'this scope';
+          var copy = el('button', css.button, 'Copy to ' + scopeName);
+          copy.type = 'button';
+          copy.title = 'Stores the value ' + field.sourceName + ' supplies in this scope, so it can be removed from there.';
+          copy.addEventListener('click', function () {
+            save([{ key: field.key, fromConfiguration: true }],
+              'Copied ' + field.label + ' from ' + field.sourceName + ' to the ' + scopeName + ' scope. It can now be removed from ' + field.sourceName + '.');
+          });
+          row.appendChild(copy);
         }
 
         edits.push({ field: field, input: input, initial: input.value });

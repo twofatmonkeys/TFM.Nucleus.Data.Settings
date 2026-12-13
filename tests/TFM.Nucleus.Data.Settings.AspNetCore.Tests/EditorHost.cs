@@ -88,8 +88,9 @@ internal sealed class EditorHost : IAsyncDisposable
     public ShopOptions Shop => _app.Services.GetRequiredService<IOptionsMonitor<ShopOptions>>().CurrentValue;
     public MailOptions Mail => _app.Services.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue;
 
+    /// <param name="environment">More values for the configuration source that stands in for the environment.</param>
     public static async Task<EditorHost> StartAsync(Action<NucleusSettingsEditorOptions>? configure = null, bool withPolicy = true,
-        bool userSettings = true, ISettingProtector? protector = null)
+        bool userSettings = true, ISettingProtector? protector = null, IDictionary<string, string?>? environment = null)
     {
         string database = Path.Combine(Path.GetTempPath(), $"nucleus-settings-editor-tests-{Guid.NewGuid():N}.db");
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -102,6 +103,8 @@ internal sealed class EditorHost : IAsyncDisposable
             [$"{NucleusSettingsOptions.SectionName}:{nameof(NucleusSettingsOptions.EncryptionKey)}"] =
                 protector is null ? Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()) : null,
         });
+        if (environment is not null)
+            builder.Configuration.AddInMemoryCollection(environment);
         if (protector is not null)
             builder.Services.AddSingleton(protector);
 

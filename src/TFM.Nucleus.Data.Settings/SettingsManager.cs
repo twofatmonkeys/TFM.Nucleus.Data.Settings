@@ -375,6 +375,8 @@ internal sealed class SettingsManager : ISettingsManager
                 Source = source,
                 SourceName = sourceName,
                 IsStored = stored,
+                // Not for a user's own value: an environment variable is the application's, not theirs.
+                CanCopy = found && source == SettingSource.Configuration && !stored && !forUser,
                 Scope = from,
                 OverriddenBy = OverriddenBy(probe, view),
             });
@@ -450,6 +452,35 @@ internal sealed class SettingsManager : ISettingsManager
         return name.EndsWith(Suffix, StringComparison.Ordinal) && name.Length > Suffix.Length ? name[..^Suffix.Length] : name;
     }
 
+    /// <summary>
+    /// The value a path has in every configuration source but the stored settings, the last source
+    /// that has it winning, as the configuration itself reads them: what an environment variable or a
+    /// settings file says. A list is its items one per line, each index resolved on its own. Null when
+    /// no other source has the path.
+    /// </summary>
+    private string? FromOtherSources(string key, bool isList)
+    {
+        List<IConfigurationProvider> others = [.. Others().Reverse()];
+        string? Read(string path)
+        {
+            foreach (IConfigurationProvider other in others)
+            {
+                if (other.TryGet(path, out string? value) && value is not null)
+                    return value;
+            }
+
+            return null;
+        }
+
+        if (!isList)
+            return Read(key);
+
+        List<string> items = [];
+        for (int index = 0; Read($"{key}:{index}") is { } item; index++)
+            items.Add(item);
+        return items.Count == 0 ? null : string.Join('\n', items);
+    }
+
     private SettingsSectionDescriptor Find(string name) =>
         _sections.Find(section => section.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
         ?? throw new SettingsException(SettingsErrorKind.UnknownSection, $"No settings section named '{name}' is registered.");
@@ -489,18 +520,28 @@ internal sealed class SettingsManager : ISettingsManager
 
                 // The path and everything below it goes; a list is rewritten whole, so a shorter one leaves no tail.
                 removedPrefixes.Add(key);
-                if (change.Value is null)
+                bool isList = template is { Kind: SettingFieldKind.List };
+                string? value = change.Value;
+                if (change.FromConfiguration)
+                {
+                    if (forUser)
+                        throw new SettingsException(SettingsErrorKind.NotUserEditable, $"'{key}' cannot be copied into a user's own settings.");
+                    value = FromOtherSources(key, isList)
+                        ?? throw new SettingsException(SettingsErrorKind.Validation, $"'{key}' has no value outside the stored settings to copy.");
+                }
+
+                if (value is null)
                     continue;
 
-                if (template is { Kind: SettingFieldKind.List })
+                if (isList)
                 {
                     int index = 0;
-                    foreach (string line in change.Value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    foreach (string line in value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                         writes[$"{key}:{index++}"] = (line, secret);
                 }
                 else
                 {
-                    writes[key] = (change.Value, secret);
+                    writes[key] = (value, secret);
                 }
             }
 

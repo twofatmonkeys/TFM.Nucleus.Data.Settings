@@ -108,6 +108,29 @@ public sealed class EditorComponentTests
     }
 
     [Fact]
+    public async Task A_value_from_another_source_has_a_button_that_copies_it_to_the_scope_being_edited()
+    {
+        await using EditorHost host = await EditorHost.StartAsync();
+        using BunitContext page = Page(host);
+        IRenderedComponent<SettingsSection> section = page.Render<SettingsSection>(p => p.Add(s => s.Name, "Shop"));
+
+        // Only the greeting comes from another source; nothing is stored yet.
+        AngleSharp.Dom.IElement copy = Assert.Single(section.FindAll("button"), b => b.TextContent.StartsWith("Copy to ", StringComparison.Ordinal));
+        Assert.DoesNotContain(section.FindAll("button"), b => b.TextContent == "Clear stored value");
+
+        await copy.ClickAsync();
+
+        SettingsSectionView view = await host.Manager.GetSectionAsync("Shop");
+        SettingField greeting = view.Fields.Single(field => field.Name == "Greeting");
+        Assert.True(greeting.IsStored);
+        Assert.Equal("from the environment", greeting.Value);
+        Assert.Contains("Copied Greeting text", section.Find(".alert-success").TextContent);
+        // Stored now, so the button is the one that clears it.
+        Assert.DoesNotContain(section.FindAll("button"), b => b.TextContent.StartsWith("Copy to ", StringComparison.Ordinal));
+        Assert.Single(section.FindAll("button"), b => b.TextContent == "Clear stored value");
+    }
+
+    [Fact]
     public async Task Clearing_a_stored_value_returns_the_other_source()
     {
         await using EditorHost host = await EditorHost.StartAsync();

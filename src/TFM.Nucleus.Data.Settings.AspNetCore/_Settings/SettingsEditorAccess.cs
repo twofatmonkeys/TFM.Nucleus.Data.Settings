@@ -51,16 +51,23 @@ public sealed class SettingFieldContext
     private readonly Func<string> _read;
     private readonly Action<string> _write;
     private readonly Func<Task> _clear;
+    private readonly Func<Task> _copy;
 
-    internal SettingFieldContext(SettingField field, SettingsEditorCssClasses css, string inputId, Func<string> read, Action<string> write, Func<Task> clear)
+    internal SettingFieldContext(SettingField field, SettingsEditorCssClasses css, string inputId, string scopeName,
+        Func<string> read, Action<string> write, Func<Task> clear, Func<Task> copy)
     {
         Field = field;
         Css = css;
         InputId = inputId;
+        ScopeName = scopeName;
         _read = read;
         _write = write;
         _clear = clear;
+        _copy = copy;
     }
+
+    /// <summary>The name of the scope being edited, as a "Copy to" button names it.</summary>
+    public string ScopeName { get; }
 
     /// <summary>The setting as it stands.</summary>
     public SettingField Field { get; }
@@ -83,4 +90,11 @@ public sealed class SettingFieldContext
 
     /// <summary>Clears the stored row at once, so the other sources apply again.</summary>
     public Task ClearAsync() => _clear();
+
+    /// <summary>
+    /// Stores, at once, the value the setting has in another configuration source (an environment
+    /// variable, say) in the scope being edited, so it can be removed from there. Offer it only when
+    /// <see cref="SettingField.CanCopy"/> is set.
+    /// </summary>
+    public Task CopyAsync() => _copy();
 }

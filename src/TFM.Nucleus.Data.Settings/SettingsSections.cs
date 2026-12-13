@@ -75,6 +75,14 @@ public sealed record SettingField
     /// <summary>Whether the scope being edited stores it, so it can be cleared there.</summary>
     public bool IsStored { get; init; }
 
+    /// <summary>
+    /// Whether the value can be copied into the scope being edited
+    /// (<see cref="SettingChange.FromConfiguration"/>): it comes from another configuration source,
+    /// such as an environment variable, and the scope does not store the setting yet. Once copied, the
+    /// stored value is the one read and the other source's can be removed.
+    /// </summary>
+    public bool CanCopy { get; init; }
+
     /// <summary>The scope whose stored row supplies the value; null when the value is not a stored one.</summary>
     public SettingScope? Scope { get; init; }
 
@@ -95,7 +103,19 @@ public sealed record SettingsSectionView(string Name, string Title, bool Require
 /// <param name="Key">The whole configuration path.</param>
 /// <param name="Value">The new value, a list's values one per line; null to clear.</param>
 /// <param name="IsSecret">Marks a path that matches no property as a secret. A property registered as a secret is one whatever this says.</param>
-public sealed record SettingChange(string Key, string? Value, bool IsSecret = false);
+public sealed record SettingChange(string Key, string? Value, bool IsSecret = false)
+{
+    /// <summary>
+    /// Stores the value the setting has now in the other configuration sources (an environment
+    /// variable, a settings file), in place of <see cref="Value"/>, which is ignored. It lets a value
+    /// be moved into the stored settings without being typed again, and a secret without ever being
+    /// shown: the value is read where it is saved and never leaves the server.
+    /// </summary>
+    public bool FromConfiguration { get; init; }
+
+    /// <summary>A change that copies a setting's value from the other configuration sources into the scope being saved.</summary>
+    public static SettingChange Copy(string key) => new(key, null) { FromConfiguration = true };
+}
 
 /// <summary>Describes a section while it is registered.</summary>
 public sealed class SettingsSectionBuilder<T> where T : class

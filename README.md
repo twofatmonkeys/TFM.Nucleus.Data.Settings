@@ -249,6 +249,14 @@ any registered section, so the filter is a layout choice, not a permission.
 - Only this application's own Application scope can be edited, and the default user provider knows
   only the signed-in user: `GetAsync(id)` answers for nobody else.
 - The editor cannot store an empty string: an emptied field clears the stored row.
+- **Copy to {scope}.** A setting whose value comes from another configuration source (an environment
+  variable, a settings file) and is not stored in the scope being edited has a "Copy to {scope}"
+  button where a stored one has "Clear stored value". It stores that value in the scope, so the
+  setting can then be removed from the environment: the way to move a new environment's first-run
+  values into the database without typing them again. The server reads the value where it saves it
+  (`SettingChange.Copy(key)`, or `fromConfiguration: true` in the editor's API), so **a secret is
+  copied without ever being shown or sent to the browser**. A list is copied whole. It is not offered
+  for a user's own settings.
 - An edit made by another instance, or straight in the table, is seen at the next refresh (for a
   scope read on demand, the next time it is asked for after `RefreshInterval`), not at
   once. There is no change subscription.
