@@ -251,3 +251,14 @@ public sealed class SettingScopeTests
         public string DisplayName => Upn;
     }
 }
+
+/// <summary>
+/// Pins that the Nucleus object log and audit never carry a setting's value: a secret's would land
+/// there as its ciphertext.
+/// </summary>
+public sealed class SettingLoggingTests
+{
+    [Fact]
+    public void A_settings_value_is_logged_as_changed_never_as_its_text() =>
+        Assert.True(ObjectSchema.Get<Setting>().GetProperty(nameof(Setting.Value)).AbbreviatedLogging);
+}

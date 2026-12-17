@@ -139,7 +139,10 @@ bunit drives the components.
   `A_users_settings_are_read_once_and_then_kept` pin it.
 - **A secret's value never leaves the server.** No `SettingField`, API response, rendered markup
   or log line carries it. Tests assert this for the API and the components; keep them when the
-  surface grows.
+  surface grows. The Nucleus object log and audit included: `Setting.Value` is
+  `[AbbreviatedLogging]`, so a save records that the value changed and never the value (a secret
+  would land there as its ciphertext). This applies to every row, secret or not, because an
+  attribute is per column; `SettingLoggingTests` pins it.
 - **The script has no dependencies and never assigns markup.** No npm, no build step, no
   `innerHTML`; every node through `el()`. A test scans the embedded script for it.
 - **The package's own sections are reserved.** `TFM:Nucleus:Settings` and

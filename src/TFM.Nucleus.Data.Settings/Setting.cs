@@ -27,7 +27,12 @@ public class Setting : CoreObject<Setting>
     [DatabaseColumn(ColumnDataType.Unicode, Unique = true)]
     public string? UniqueKey { get => GetValue<string>(); set => SetValue(value); }
 
-    /// <summary>The value as configuration text, or the protected form when <see cref="IsSecret"/>.</summary>
+    /// <summary>
+    /// The value as configuration text, or the protected form when <see cref="IsSecret"/>. The
+    /// Nucleus object log and audit record that it changed, never the value: a secret's ciphertext
+    /// must not leave the server either, and an attribute cannot tell a secret row from another.
+    /// </summary>
+    [AbbreviatedLogging]
     [DatabaseColumn(ColumnDataType.Unicode, -1)]
     public string? Value { get => GetValue<string>(); set => SetValue(value); }
 
